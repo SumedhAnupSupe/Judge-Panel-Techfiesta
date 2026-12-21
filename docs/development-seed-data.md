@@ -9,10 +9,15 @@ submissions.
 Set these variables in your local `.env` before running the seed command:
 
 ```env
+APP_ENV=development
 SEED_ADMIN_NAME=TechFiesta Admin
 SEED_ADMIN_EMAIL=admin@example.test
 SEED_ADMIN_PASSWORD=replace-with-a-local-development-password
 ```
+
+The application defaults to `APP_ENV=production` when the environment is not
+explicitly configured. This is intentional: the seed command fails closed and
+requires `APP_ENV=development`, `dev`, or `test`.
 
 The email and password are required. Choose your own local password; do not
 commit a real `.env` file or share credentials. The seed stores only an Argon2
