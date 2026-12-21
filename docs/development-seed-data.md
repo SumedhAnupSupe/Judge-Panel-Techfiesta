@@ -4,6 +4,21 @@ The seed dataset is synthetic and intended only for local development, demos,
 and automated tests. It does not represent real judges, teams, colleges, or
 submissions.
 
+## Configure the development admin
+
+Set these variables in your local `.env` before running the seed command:
+
+```env
+SEED_ADMIN_NAME=TechFiesta Admin
+SEED_ADMIN_EMAIL=admin@example.test
+SEED_ADMIN_PASSWORD=replace-with-a-local-development-password
+```
+
+The email and password are required. Choose your own local password; do not
+commit a real `.env` file or share credentials. The seed stores only an Argon2
+password hash in the `admins` table. Re-running the seed with the same email
+updates the existing admin rather than creating duplicates.
+
 ## Run it
 
 From the repository root with the development database running:
@@ -30,6 +45,7 @@ environment.
 
 | Entity | Count |
 |---|---:|
+| Admins | 1 |
 | Judges | 4 |
 | Problem statements | 4 |
 | Teams | 6 |
@@ -53,11 +69,7 @@ inside one database transaction; a failure rolls back the complete run.
 
 ## Development-only accounts
 
-The current domain schema has a `judges` table but no admin/account table and
-no password field. This seed creates synthetic judge domain records only; it
-does not create login credentials or store passwords. Admin and judge login
-accounts must be seeded when the authentication/account model is implemented
-under BE-04. Do not treat these fixture judge records as authenticated users.
-
-All example emails use the reserved `.test` domain and all URLs point to
-`example.test`; they are placeholders, not working external services.
+The `admins` table stores the development administrator's name, unique email,
+and Argon2 password hash. The `judges` table remains a separate domain entity;
+these synthetic judge records are not login accounts. The admin table is intended
+to be used by BE-04 authentication.
