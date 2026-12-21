@@ -3,10 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app import models  # noqa: F401 — register models on Base.metadata
 from app.core.config import settings
 from app.database.base import Base
 
-# Import model modules here as they are added so Alembic can discover metadata.
 target_metadata = Base.metadata
 
 config = context.config
