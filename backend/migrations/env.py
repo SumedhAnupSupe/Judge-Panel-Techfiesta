@@ -5,8 +5,8 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
 from app.database.base import Base
+from app import models  # noqa: F401 — register models on Base.metadata
 
-# Import model modules here as they are added so Alembic can discover metadata.
 target_metadata = Base.metadata
 
 config = context.config
