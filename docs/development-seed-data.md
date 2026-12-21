@@ -37,7 +37,7 @@ environment.
 | Criteria | 9 |
 | Assignments | 8 |
 | Evaluations | 5 |
-| Evaluation marks | 19 |
+| Evaluation marks | 18 |
 | Audit events | 5 |
 
 The assignments intentionally cover multiple states:
