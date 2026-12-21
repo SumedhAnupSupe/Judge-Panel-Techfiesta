@@ -3,7 +3,6 @@ from sqlalchemy import UniqueConstraint
 from app.database.base import Base
 from app.models import (
     Assignment,
-    Criterion,
     Evaluation,
     EvaluationAudit,
     EvaluationMark,
@@ -39,19 +38,19 @@ def test_all_ps03_domain_entities_are_registered() -> None:
 
 
 def test_assignment_is_unique_per_team_judge_and_round() -> None:
-    assert {"team_id", "judge_id", "round"} in _unique_column_sets(Assignment)
+    assert frozenset({"team_id", "judge_id", "round"}) in _unique_column_sets(Assignment)
 
 
 def test_only_one_evaluation_can_exist_per_assignment() -> None:
-    assert {"assignment_id"} in _unique_column_sets(Evaluation)
+    assert frozenset({"assignment_id"}) in _unique_column_sets(Evaluation)
 
 
 def test_rubric_versions_are_unique_per_round() -> None:
-    assert {"round", "version"} in _unique_column_sets(Rubric)
+    assert frozenset({"round", "version"}) in _unique_column_sets(Rubric)
 
 
 def test_marks_are_unique_per_evaluation_and_criterion() -> None:
-    assert {"evaluation_id", "criterion_id"} in _unique_column_sets(EvaluationMark)
+    assert frozenset({"evaluation_id", "criterion_id"}) in _unique_column_sets(EvaluationMark)
 
 
 def test_round_values_match_the_product_specification() -> None:
