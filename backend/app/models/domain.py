@@ -37,6 +37,40 @@ def _enum_values(enum_class: type) -> list[str]:
     return [member.value for member in enum_class]
 
 
+# Reuse the same Enum objects wherever a domain enum appears in more than one
+# table. This gives PostgreSQL one named enum type instead of duplicate types.
+ROUND_DB_ENUM = Enum(
+    EvaluationRound,
+    name="evaluation_round",
+    values_callable=_enum_values,
+    validate_strings=True,
+)
+RUBRIC_STATUS_DB_ENUM = Enum(
+    RubricStatus,
+    name="rubric_status",
+    values_callable=_enum_values,
+    validate_strings=True,
+)
+EVALUATION_STATUS_DB_ENUM = Enum(
+    EvaluationStatus,
+    name="evaluation_status",
+    values_callable=_enum_values,
+    validate_strings=True,
+)
+AUDIT_ACTOR_TYPE_DB_ENUM = Enum(
+    AuditActorType,
+    name="audit_actor_type",
+    values_callable=_enum_values,
+    validate_strings=True,
+)
+AUDIT_ACTION_DB_ENUM = Enum(
+    AuditAction,
+    name="audit_action",
+    values_callable=_enum_values,
+    validate_strings=True,
+)
+
+
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -99,23 +133,10 @@ class Rubric(TimestampMixin, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    round: Mapped[EvaluationRound] = mapped_column(
-        Enum(
-            EvaluationRound,
-            name="evaluation_round",
-            values_callable=_enum_values,
-            validate_strings=True,
-        ),
-        nullable=False,
-    )
+    round: Mapped[EvaluationRound] = mapped_column(ROUND_DB_ENUM, nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[RubricStatus] = mapped_column(
-        Enum(
-            RubricStatus,
-            name="rubric_status",
-            values_callable=_enum_values,
-            validate_strings=True,
-        ),
+        RUBRIC_STATUS_DB_ENUM,
         nullable=False,
         default=RubricStatus.DRAFT,
         server_default=RubricStatus.DRAFT.value,
@@ -145,10 +166,12 @@ class Criterion(TimestampMixin, Base):
         nullable=False,
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     max_marks: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
     order_index: Mapped[int] = mapped_column(Integer, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
 
     rubric: Mapped[Rubric] = relationship(back_populates="criteria")
     evaluation_marks: Mapped[list[EvaluationMark]] = relationship(back_populates="criterion")
@@ -170,16 +193,7 @@ class Assignment(TimestampMixin, Base):
     judge_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("judges.id", ondelete="RESTRICT"), nullable=False
     )
-    round: Mapped[EvaluationRound] = mapped_column(
-        Enum(
-            EvaluationRound,
-            name="evaluation_round",
-            values_callable=_enum_values,
-            validate_strings=True,
-            create_type=False,
-        ),
-        nullable=False,
-    )
+    round: Mapped[EvaluationRound] = mapped_column(ROUND_DB_ENUM, nullable=False)
 
     team: Mapped[Team] = relationship(back_populates="assignments")
     judge: Mapped[Judge] = relationship(back_populates="assignments")
@@ -206,17 +220,14 @@ class Evaluation(TimestampMixin, Base):
         Uuid(as_uuid=True), ForeignKey("rubrics.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[EvaluationStatus] = mapped_column(
-        Enum(
-            EvaluationStatus,
-            name="evaluation_status",
-            values_callable=_enum_values,
-            validate_strings=True,
-        ),
+        EVALUATION_STATUS_DB_ENUM,
         nullable=False,
         default=EvaluationStatus.DRAFT,
         server_default=EvaluationStatus.DRAFT.value,
     )
-    total_score: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0"))
+    total_score: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("0"), server_default="0"
+    )
     max_total: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     comments: Mapped[str | None] = mapped_column(Text)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -265,23 +276,10 @@ class EvaluationAudit(Base):
     # until the authentication/user-account model is introduced.
     actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     actor_type: Mapped[AuditActorType] = mapped_column(
-        Enum(
-            AuditActorType,
-            name="audit_actor_type",
-            values_callable=_enum_values,
-            validate_strings=True,
-        ),
+        AUDIT_ACTOR_TYPE_DB_ENUM,
         nullable=False,
     )
-    action: Mapped[AuditAction] = mapped_column(
-        Enum(
-            AuditAction,
-            name="audit_action",
-            values_callable=_enum_values,
-            validate_strings=True,
-        ),
-        nullable=False,
-    )
+    action: Mapped[AuditAction] = mapped_column(AUDIT_ACTION_DB_ENUM, nullable=False)
     reason: Mapped[str | None] = mapped_column(Text)
     old_values: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     new_values: Mapped[dict[str, Any] | None] = mapped_column(JSON)
