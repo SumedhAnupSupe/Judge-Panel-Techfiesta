@@ -4,9 +4,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import NAMESPACE_URL, uuid5
 
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 from sqlalchemy.orm import Session
 
 from app.models import (
+    Admin,
     Assignment,
     AuditAction,
     AuditActorType,
@@ -125,8 +128,33 @@ def _merge(session: Session, model, **values) -> None:
     session.merge(model(**values))
 
 
-def seed_database(session: Session) -> dict[str, int]:
-    """Insert or update the complete deterministic fixture set."""
+def seed_database(
+    session: Session, *, admin_name: str, admin_email: str, admin_password: str
+) -> dict[str, int]:
+    """Insert or update deterministic domain fixtures and one development admin."""
+    normalized_email = admin_email.strip().lower()
+    if not normalized_email or not admin_password:
+        raise ValueError("A non-empty admin email and password are required")
+    admin_id = seed_id(f"admin:{normalized_email}")
+    password_hasher = PasswordHasher()
+    existing_admin = session.get(Admin, admin_id)
+    if existing_admin is None:
+        admin_hash = password_hasher.hash(admin_password)
+    else:
+        try:
+            password_hasher.verify(existing_admin.password_hash, admin_password)
+            admin_hash = existing_admin.password_hash
+        except VerifyMismatchError:
+            admin_hash = password_hasher.hash(admin_password)
+    _merge(
+        session,
+        Admin,
+        id=admin_id,
+        name=admin_name.strip(),
+        email=normalized_email,
+        password_hash=admin_hash,
+    )
+
     judge_ids = {key: seed_id(key) for key, *_ in JUDGES}
     problem_ids = {key: seed_id(key) for key, *_ in PROBLEM_STATEMENTS}
     team_ids = {key: seed_id(key) for key, *_ in TEAMS}
@@ -274,6 +302,7 @@ def seed_database(session: Session) -> dict[str, int]:
 
     session.flush()
     return {
+        "admins": 1,
         "judges": len(JUDGES),
         "problem_statements": len(PROBLEM_STATEMENTS),
         "teams": len(TEAMS),
