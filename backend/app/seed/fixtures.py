@@ -43,10 +43,26 @@ JUDGES = [
 ]
 
 PROBLEM_STATEMENTS = [
-    ("ps-001", "Accessible Campus", "Build technology that improves accessibility across a college campus."),
-    ("ps-002", "Smart Agriculture", "Create a data-driven solution for small and marginal farmers."),
-    ("ps-003", "Public Health", "Develop a privacy-conscious solution for community health access."),
-    ("ps-004", "Sustainable Mobility", "Improve the efficiency and sustainability of local transportation."),
+    (
+        "ps-001",
+        "Accessible Campus",
+        "Build technology that improves accessibility across a college campus.",
+    ),
+    (
+        "ps-002",
+        "Smart Agriculture",
+        "Create a data-driven solution for small and marginal farmers.",
+    ),
+    (
+        "ps-003",
+        "Public Health",
+        "Develop a privacy-conscious solution for community health access.",
+    ),
+    (
+        "ps-004",
+        "Sustainable Mobility",
+        "Improve the efficiency and sustainability of local transportation.",
+    ),
 ]
 
 TEAMS = [
@@ -54,7 +70,13 @@ TEAMS = [
     ("team-002", "AgriNova", "Vishwakarma Institute of Technology", "Agriculture", "ps-002"),
     ("team-003", "HealthStack", "MIT World Peace University", "Healthcare", "ps-003"),
     ("team-004", "GreenRoute", "PCCOE", "Sustainability", "ps-004"),
-    ("team-005", "CivicSpark", "AISSMS Institute of Information Technology", "Civic Tech", "ps-001"),
+    (
+        "team-005",
+        "CivicSpark",
+        "AISSMS Institute of Information Technology",
+        "Civic Tech",
+        "ps-001",
+    ),
     ("team-006", "FarmSense", "COEP Technological University", "Agriculture", "ps-002"),
 ]
 
@@ -65,15 +87,78 @@ RUBRICS = [
 
 CRITERIA = [
     # key, rubric key, name, description, max marks, order
-    ("online-innovation", "rubric-online-v1", "Innovation", "Originality and novelty of the proposed solution.", 25, 0),
-    ("online-feasibility", "rubric-online-v1", "Feasibility", "Technical and practical feasibility.", 25, 1),
-    ("online-impact", "rubric-online-v1", "Impact", "Potential value to the intended users.", 25, 2),
-    ("online-presentation", "rubric-online-v1", "Presentation", "Clarity and completeness of the submission.", 25, 3),
-    ("finale-innovation", "rubric-finale-v1", "Innovation", "Originality and differentiation of the final solution.", 20, 0),
-    ("finale-implementation", "rubric-finale-v1", "Implementation", "Quality, reliability, and completeness of implementation.", 25, 1),
-    ("finale-impact", "rubric-finale-v1", "Impact", "Evidence of meaningful user or community impact.", 20, 2),
-    ("finale-scalability", "rubric-finale-v1", "Scalability", "Potential to scale and sustain the solution.", 15, 3),
-    ("finale-presentation", "rubric-finale-v1", "Presentation and Q&A", "Communication, demonstration, and responses.", 20, 4),
+    (
+        "online-innovation",
+        "rubric-online-v1",
+        "Innovation",
+        "Originality and novelty of the proposed solution.",
+        25,
+        0,
+    ),
+    (
+        "online-feasibility",
+        "rubric-online-v1",
+        "Feasibility",
+        "Technical and practical feasibility.",
+        25,
+        1,
+    ),
+    (
+        "online-impact",
+        "rubric-online-v1",
+        "Impact",
+        "Potential value to the intended users.",
+        25,
+        2,
+    ),
+    (
+        "online-presentation",
+        "rubric-online-v1",
+        "Presentation",
+        "Clarity and completeness of the submission.",
+        25,
+        3,
+    ),
+    (
+        "finale-innovation",
+        "rubric-finale-v1",
+        "Innovation",
+        "Originality and differentiation of the final solution.",
+        20,
+        0,
+    ),
+    (
+        "finale-implementation",
+        "rubric-finale-v1",
+        "Implementation",
+        "Quality, reliability, and completeness of implementation.",
+        25,
+        1,
+    ),
+    (
+        "finale-impact",
+        "rubric-finale-v1",
+        "Impact",
+        "Evidence of meaningful user or community impact.",
+        20,
+        2,
+    ),
+    (
+        "finale-scalability",
+        "rubric-finale-v1",
+        "Scalability",
+        "Potential to scale and sustain the solution.",
+        15,
+        3,
+    ),
+    (
+        "finale-presentation",
+        "rubric-finale-v1",
+        "Presentation and Q&A",
+        "Communication, demonstration, and responses.",
+        20,
+        4,
+    ),
 ]
 
 ASSIGNMENTS = [
@@ -94,7 +179,12 @@ EVALUATIONS = [
     (
         "assignment-001",
         EvaluationStatus.SUBMITTED,
-        {"online-innovation": 22, "online-feasibility": 20, "online-impact": 23, "online-presentation": 21},
+        {
+            "online-innovation": 22,
+            "online-feasibility": 20,
+            "online-impact": 23,
+            "online-presentation": 21,
+        },
         "Strong problem framing and a convincing prototype.",
     ),
     (
@@ -106,13 +196,24 @@ EVALUATIONS = [
     (
         "assignment-004",
         EvaluationStatus.REOPENED,
-        {"online-innovation": 20, "online-feasibility": 21, "online-impact": 18, "online-presentation": 19},
+        {
+            "online-innovation": 20,
+            "online-feasibility": 21,
+            "online-impact": 18,
+            "online-presentation": 19,
+        },
         "Reopened for a clarification to the impact assessment.",
     ),
     (
         "assignment-005",
         EvaluationStatus.SUBMITTED,
-        {"finale-innovation": 18, "finale-implementation": 22, "finale-impact": 17, "finale-scalability": 12, "finale-presentation": 18},
+        {
+            "finale-innovation": 18,
+            "finale-implementation": 22,
+            "finale-impact": 17,
+            "finale-scalability": 12,
+            "finale-presentation": 18,
+        },
         "Well-executed final demonstration.",
     ),
     (
