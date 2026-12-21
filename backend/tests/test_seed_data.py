@@ -1,3 +1,4 @@
+from argon2 import PasswordHasher
 from sqlalchemy import func, select
 
 from app.database.session import SessionLocal
@@ -13,8 +14,6 @@ from app.models import (
     Rubric,
     Team,
 )
-from argon2 import PasswordHasher
-
 from app.seed.fixtures import seed_database
 
 
