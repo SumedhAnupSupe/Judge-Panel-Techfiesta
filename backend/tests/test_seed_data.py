@@ -2,6 +2,7 @@ from sqlalchemy import func, select
 
 from app.database.session import SessionLocal
 from app.models import (
+    Admin,
     Assignment,
     Criterion,
     Evaluation,
@@ -12,6 +13,8 @@ from app.models import (
     Rubric,
     Team,
 )
+from argon2 import PasswordHasher
+
 from app.seed.fixtures import seed_database
 
 
@@ -22,10 +25,20 @@ def _count(session, model) -> int:
 def test_seed_is_repeatable_and_does_not_duplicate_rows() -> None:
     with SessionLocal() as session:
         try:
-            first_counts = seed_database(session)
-            second_counts = seed_database(session)
+            seed_args = {
+                "admin_name": "Demo Administrator",
+                "admin_email": "admin@example.test",
+                "admin_password": "test-only-password",
+            }
+            first_counts = seed_database(session, **seed_args)
+            second_counts = seed_database(session, **seed_args)
 
             assert first_counts == second_counts
+            admin = session.scalar(select(Admin).where(Admin.email == "admin@example.test"))
+            assert admin is not None
+            assert admin.password_hash != "test-only-password"
+            assert PasswordHasher().verify(admin.password_hash, "test-only-password")
+            assert _count(session, Admin) == 1
             assert _count(session, Judge) == 4
             assert _count(session, ProblemStatement) == 4
             assert _count(session, Team) == 6
