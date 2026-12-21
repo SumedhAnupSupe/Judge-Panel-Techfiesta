@@ -1,9 +1,9 @@
 """Run the development seed dataset with: python -m app.seed."""
 
-from app.core.config import settings
-from app.database.session import SessionLocal
 import os
 
+from app.core.config import settings
+from app.database.session import SessionLocal
 from app.seed.fixtures import seed_database
 
 
