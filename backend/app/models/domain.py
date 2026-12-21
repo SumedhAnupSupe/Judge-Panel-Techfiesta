@@ -83,6 +83,15 @@ class TimestampMixin:
     )
 
 
+class Admin(TimestampMixin, Base):
+    __tablename__ = "admins"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
 class Judge(TimestampMixin, Base):
     __tablename__ = "judges"
 

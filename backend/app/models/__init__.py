@@ -4,6 +4,7 @@ Importing this module registers every model with Base.metadata for Alembic.
 """
 
 from app.models.domain import (
+    Admin,
     Assignment,
     Criterion,
     Evaluation,
@@ -23,6 +24,7 @@ from app.models.enums import (
 )
 
 __all__ = [
+    "Admin",
     "Assignment",
     "AuditAction",
     "AuditActorType",
