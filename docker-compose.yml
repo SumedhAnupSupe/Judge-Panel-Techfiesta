@@ -25,7 +25,7 @@ services:
     container_name: techfiesta-backend
     restart: unless-stopped
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      APP_ENV: ${APP_ENV:-production}
       APP_NAME: ${APP_NAME:-TechFiesta Judge Portal}
       API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://judge_panel:local_dev_only_change_me@db:5432/judge_panel}
