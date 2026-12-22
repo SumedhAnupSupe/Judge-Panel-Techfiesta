@@ -1,8 +1,8 @@
 from decimal import Decimal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from typing import Annotated
 
 from app.models.enums import EvaluationRound, RubricStatus
 
