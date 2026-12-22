@@ -187,7 +187,7 @@ def test_postgres_rejects_negative_marks(db_connection) -> None:
 
 
 def test_postgres_rejects_duplicate_rubric_versions_per_round(db_connection) -> None:
-    values = {"round": EvaluationRound.FINALE, "version": 1}
+    values = {"round": EvaluationRound.OFFLINE, "version": 1}
     db_connection.execute(insert(Rubric).values(id=uuid4(), **values))
 
     _assert_rejected(
