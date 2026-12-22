@@ -8,6 +8,7 @@ class EvaluationRound(StrEnum):
 
 class RubricStatus(StrEnum):
     DRAFT = "draft"
+    ACTIVE = "active"
     FROZEN = "frozen"
 
 

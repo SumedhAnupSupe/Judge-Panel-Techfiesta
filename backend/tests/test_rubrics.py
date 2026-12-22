@@ -5,9 +5,24 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
-from app.api.v1.rubrics import _ensure_editable, _ensure_versionable, _response
+from app.api.v1.rubrics import (
+    _ensure_activatable,
+    _ensure_editable,
+    _ensure_freezable,
+    _ensure_versionable,
+    _response,
+    get_applicable_frozen_rubric,
+)
 from app.models.enums import EvaluationRound, RubricStatus
 from app.schemas.rubric import CriterionCreate, CriterionReorder, CriterionUpdate
+
+
+def _rubric(status: RubricStatus, *, active_criteria: int = 1):
+    criteria = [
+        SimpleNamespace(is_active=index < active_criteria)
+        for index in range(active_criteria + 1)
+    ]
+    return SimpleNamespace(status=status, criteria=criteria)
 
 
 def test_rubric_max_total_is_calculated_from_active_criteria_only() -> None:
@@ -48,8 +63,41 @@ def test_frozen_rubric_cannot_be_modified() -> None:
     assert error.value.status_code == 409
 
 
-def test_draft_rubric_is_editable() -> None:
-    _ensure_editable(SimpleNamespace(status=RubricStatus.DRAFT))
+@pytest.mark.parametrize("status", [RubricStatus.DRAFT, RubricStatus.ACTIVE])
+def test_draft_and_active_rubrics_are_editable(status: RubricStatus) -> None:
+    _ensure_editable(SimpleNamespace(status=status))
+
+
+def test_only_draft_rubrics_can_be_activated() -> None:
+    with pytest.raises(HTTPException) as error:
+        _ensure_activatable(_rubric(RubricStatus.ACTIVE))
+    assert error.value.status_code == 409
+
+
+def test_rubric_with_no_active_criteria_cannot_be_activated() -> None:
+    with pytest.raises(HTTPException) as error:
+        _ensure_activatable(_rubric(RubricStatus.DRAFT, active_criteria=0))
+    assert error.value.status_code == 422
+
+
+def test_draft_with_active_criteria_can_be_activated() -> None:
+    _ensure_activatable(_rubric(RubricStatus.DRAFT))
+
+
+def test_only_active_rubrics_can_be_frozen() -> None:
+    with pytest.raises(HTTPException) as error:
+        _ensure_freezable(_rubric(RubricStatus.DRAFT))
+    assert error.value.status_code == 409
+
+
+def test_active_rubric_with_no_active_criteria_cannot_be_frozen() -> None:
+    with pytest.raises(HTTPException) as error:
+        _ensure_freezable(_rubric(RubricStatus.ACTIVE, active_criteria=0))
+    assert error.value.status_code == 422
+
+
+def test_active_rubric_with_active_criteria_can_be_frozen() -> None:
+    _ensure_freezable(_rubric(RubricStatus.ACTIVE))
 
 
 def test_only_frozen_rubrics_can_be_versioned() -> None:
@@ -72,6 +120,30 @@ def test_frozen_rubric_with_active_criteria_can_be_versioned() -> None:
         criteria=[SimpleNamespace(is_active=True)],
     )
     _ensure_versionable(rubric)
+
+
+def test_applicable_rubric_requires_a_frozen_version() -> None:
+    class EmptySession:
+        def scalar(self, statement):
+            return None
+
+    with pytest.raises(HTTPException) as error:
+        get_applicable_frozen_rubric(EmptySession(), EvaluationRound.ONLINE)
+    assert error.value.status_code == 409
+
+
+def test_applicable_rubric_returns_the_selected_frozen_version() -> None:
+    expected = SimpleNamespace(id=uuid4(), version=3, status=RubricStatus.FROZEN)
+
+    class Session:
+        def scalar(self, statement):
+            sql = str(statement)
+            assert "rubrics.status" in sql
+            assert "rubrics.round" in sql
+            assert "ORDER BY rubrics.version DESC" in sql
+            return expected
+
+    assert get_applicable_frozen_rubric(Session(), EvaluationRound.OFFLINE) is expected
 
 
 def test_criterion_requires_positive_max_marks() -> None:
@@ -106,7 +178,9 @@ def test_criterion_update_allows_omitted_fields() -> None:
     assert update.model_dump(exclude_unset=True) == {"is_active": False}
 
 def test_version_copy_preserves_criteria_values_and_order_without_reusing_rows() -> None:
-    source_id, target_id = uuid4(), uuid4()
+    from app.api.v1.rubrics import _copy_criteria
+
+    target_id = uuid4()
     source = SimpleNamespace(
         criteria=[
             SimpleNamespace(
@@ -120,13 +194,10 @@ def test_version_copy_preserves_criteria_values_and_order_without_reusing_rows()
         ]
     )
 
-    from app.api.v1.rubrics import _copy_criteria
-
     copied = _copy_criteria(source, target_id)
 
     assert [item.name for item in copied] == ["Innovation", "Presentation"]
     assert [item.order_index for item in copied] == [0, 1]
     assert [item.is_active for item in copied] == [True, False]
     assert all(item.rubric_id == target_id for item in copied)
-    assert all(item.rubric_id != source_id for item in copied)
     assert [item.max_marks for item in copied] == [Decimal("20.00"), Decimal("10.00")]
