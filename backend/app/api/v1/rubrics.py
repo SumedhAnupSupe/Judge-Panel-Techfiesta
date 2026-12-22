@@ -23,12 +23,15 @@ from app.schemas.rubric import (
 router = APIRouter(prefix="/rubrics", tags=["Rubrics"])
 
 
-def _load_rubric(db: Session, rubric_id: UUID) -> Rubric:
-    rubric = db.scalar(
+def _load_rubric(db: Session, rubric_id: UUID, *, for_update: bool = False) -> Rubric:
+    statement = (
         select(Rubric)
         .options(selectinload(Rubric.criteria))
         .where(Rubric.id == rubric_id)
     )
+    if for_update:
+        statement = statement.with_for_update()
+    rubric = db.scalar(statement)
     if rubric is None:
         raise HTTPException(status_code=404, detail="Rubric not found")
     return rubric
@@ -197,7 +200,7 @@ def activate_rubric(
     _: Principal = Depends(require_admin),
 ):
     """Move a configured draft into the active, pre-judging state."""
-    rubric = _load_rubric(db, rubric_id)
+    rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_activatable(rubric)
     rubric.status = RubricStatus.ACTIVE
     db.commit()
@@ -211,7 +214,7 @@ def freeze_rubric(
     _: Principal = Depends(require_admin),
 ):
     """Irreversibly freeze an active rubric before judging begins."""
-    rubric = _load_rubric(db, rubric_id)
+    rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_freezable(rubric)
     frozen_at = datetime.now(timezone.utc)
     rubric.status = RubricStatus.FROZEN
@@ -252,7 +255,7 @@ def add_criterion(
     db: Session = Depends(get_db),
     _: Principal = Depends(require_admin),
 ):
-    rubric = _load_rubric(db, rubric_id)
+    rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_editable(rubric)
 
     next_order = max((item.order_index for item in rubric.criteria), default=-1) + 1
