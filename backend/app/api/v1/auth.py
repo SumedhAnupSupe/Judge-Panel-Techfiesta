@@ -1,38 +1,14 @@
-from uuid import UUID
-
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.security import create_access_token, decode_access_token
+from app.core.dependencies import Principal, get_current_principal
+from app.core.security import create_access_token
 from app.database.session import get_db
-from app.models import Admin, Judge
 from app.schemas.auth import LoginRequest, MessageResponse, UserResponse
 from app.services.auth import authenticate_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-
-def get_current_user(request: Request, db: Session = Depends(get_db)):
-    token = request.cookies.get(settings.auth_cookie_name)
-    if not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-
-    try:
-        payload = decode_access_token(token)
-        user_id = UUID(payload["sub"])
-        role = payload["role"]
-    except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session"
-        ) from None
-
-    model = Admin if role == "admin" else Judge if role == "judge" else None
-    user = db.get(model, user_id) if model else None
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session")
-    return user, role
 
 
 @router.post("/login", response_model=UserResponse)
@@ -71,6 +47,10 @@ def logout(response: Response):
 
 
 @router.get("/me", response_model=UserResponse)
-def me(current=Depends(get_current_user)):
-    user, role = current
-    return UserResponse(id=user.id, name=user.name, email=user.email, role=role)
+def me(principal: Principal = Depends(get_current_principal)):
+    return UserResponse(
+        id=principal.id,
+        name=principal.name,
+        email=principal.email,
+        role=principal.role,
+    )
