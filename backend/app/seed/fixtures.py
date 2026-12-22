@@ -82,7 +82,7 @@ TEAMS = [
 
 RUBRICS = [
     ("rubric-online-v1", EvaluationRound.ONLINE, 1),
-    ("rubric-finale-v1", EvaluationRound.FINALE, 1),
+    ("rubric-offline-v1", EvaluationRound.OFFLINE, 1),
 ]
 
 CRITERIA = [
@@ -120,40 +120,40 @@ CRITERIA = [
         3,
     ),
     (
-        "finale-innovation",
-        "rubric-finale-v1",
+        "offline-innovation",
+        "rubric-offline-v1",
         "Innovation",
         "Originality and differentiation of the final solution.",
         20,
         0,
     ),
     (
-        "finale-implementation",
-        "rubric-finale-v1",
+        "offline-implementation",
+        "rubric-offline-v1",
         "Implementation",
         "Quality, reliability, and completeness of implementation.",
         25,
         1,
     ),
     (
-        "finale-impact",
-        "rubric-finale-v1",
+        "offline-impact",
+        "rubric-offline-v1",
         "Impact",
         "Evidence of meaningful user or community impact.",
         20,
         2,
     ),
     (
-        "finale-scalability",
-        "rubric-finale-v1",
+        "offline-scalability",
+        "rubric-offline-v1",
         "Scalability",
         "Potential to scale and sustain the solution.",
         15,
         3,
     ),
     (
-        "finale-presentation",
-        "rubric-finale-v1",
+        "offline-presentation",
+        "rubric-offline-v1",
         "Presentation and Q&A",
         "Communication, demonstration, and responses.",
         20,
@@ -167,10 +167,10 @@ ASSIGNMENTS = [
     ("assignment-002", "team-002", "judge-001", EvaluationRound.ONLINE),
     ("assignment-003", "team-003", "judge-002", EvaluationRound.ONLINE),
     ("assignment-004", "team-004", "judge-002", EvaluationRound.ONLINE),
-    ("assignment-005", "team-001", "judge-003", EvaluationRound.FINALE),
-    ("assignment-006", "team-002", "judge-004", EvaluationRound.FINALE),
-    ("assignment-007", "team-003", "judge-003", EvaluationRound.FINALE),
-    ("assignment-008", "team-004", "judge-004", EvaluationRound.FINALE),
+    ("assignment-005", "team-001", "judge-003", EvaluationRound.OFFLINE),
+    ("assignment-006", "team-002", "judge-004", EvaluationRound.OFFLINE),
+    ("assignment-007", "team-003", "judge-003", EvaluationRound.OFFLINE),
+    ("assignment-008", "team-004", "judge-004", EvaluationRound.OFFLINE),
 ]
 
 # A missing evaluation intentionally represents an assignment not yet started.
@@ -208,19 +208,19 @@ EVALUATIONS = [
         "assignment-005",
         EvaluationStatus.SUBMITTED,
         {
-            "finale-innovation": 18,
-            "finale-implementation": 22,
-            "finale-impact": 17,
-            "finale-scalability": 12,
-            "finale-presentation": 18,
+            "offline-innovation": 18,
+            "offline-implementation": 22,
+            "offline-impact": 17,
+            "offline-scalability": 12,
+            "offline-presentation": 18,
         },
-        "Well-executed final demonstration.",
+        "Well-executed offline demonstration.",
     ),
     (
         "assignment-006",
         EvaluationStatus.DRAFT,
-        {"finale-innovation": 16, "finale-implementation": 20, "finale-impact": 15},
-        "Final review is in progress.",
+        {"offline-innovation": 16, "offline-implementation": 20, "offline-impact": 15},
+        "Offline review is in progress.",
     ),
 ]
 
@@ -337,7 +337,7 @@ def seed_database(
 
     rubric_for_round = {
         EvaluationRound.ONLINE: "rubric-online-v1",
-        EvaluationRound.FINALE: "rubric-finale-v1",
+        EvaluationRound.OFFLINE: "rubric-offline-v1",
     }
     criterion_maxima = {key: Decimal(str(maximum)) for key, _, _, _, maximum, _ in CRITERIA}
     evaluation_count = 0
