@@ -23,7 +23,7 @@ docker compose up --build
 
 Open frontend http://localhost:5173, API http://localhost:8000, Swagger http://localhost:8000/docs.
 
-The scaffold has health endpoints and a placeholder frontend. It does not yet include judge accounts or judging workflows.
+The backend includes basic demo authentication for existing admin and judge records. See [backend authentication setup](docs/authentication.md). Judging workflows are still under development.
 
 ## Common commands
 ```bash
