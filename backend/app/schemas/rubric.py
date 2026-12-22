@@ -11,14 +11,14 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 class CriterionCreate(BaseModel):
     name: Name
-    description: str = ""
+    description: str = Field(default="", max_length=4000)
     max_marks: Decimal = Field(gt=0, max_digits=8, decimal_places=2)
     order_index: int | None = Field(default=None, ge=0)
 
 
 class CriterionUpdate(BaseModel):
     name: Name | None = None
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=4000)
     max_marks: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
     order_index: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
@@ -35,7 +35,7 @@ class CriterionUpdate(BaseModel):
 
 
 class CriterionReorder(BaseModel):
-    criterion_ids: list[UUID]
+    criterion_ids: list[UUID] = Field(min_length=1)
 
 
 class CriterionResponse(BaseModel):
