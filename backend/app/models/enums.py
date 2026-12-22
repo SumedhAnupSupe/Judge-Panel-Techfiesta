@@ -3,7 +3,7 @@ from enum import StrEnum
 
 class EvaluationRound(StrEnum):
     ONLINE = "online"
-    FINALE = "finale"
+    OFFLINE = "offline"
 
 
 class RubricStatus(StrEnum):
