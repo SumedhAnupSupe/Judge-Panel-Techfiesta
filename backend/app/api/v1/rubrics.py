@@ -101,13 +101,34 @@ def add_criterion(
 ):
     rubric = _load_rubric(db, rubric_id)
     _ensure_editable(rubric)
+
     next_order = max((item.order_index for item in rubric.criteria), default=-1) + 1
+    insertion_index = data.order_index if data.order_index is not None else next_order
+    if insertion_index > len(rubric.criteria):
+        raise HTTPException(
+            status_code=422,
+            detail="order_index must be between 0 and the current number of criteria",
+        )
+
+    # Move affected rows out of the current index range first, then back into
+    # their final positions. This avoids transient collisions with a
+    # (rubric_id, order_index) uniqueness constraint.
+    offset = len(rubric.criteria) + 1
+    affected = [
+        item for item in rubric.criteria if item.order_index >= insertion_index
+    ]
+    for item in affected:
+        item.order_index += offset
+    db.flush()
+    for item in affected:
+        item.order_index = item.order_index - offset + 1
+
     criterion = Criterion(
         rubric_id=rubric.id,
         name=data.name,
         description=data.description,
         max_marks=data.max_marks,
-        order_index=data.order_index if data.order_index is not None else next_order,
+        order_index=insertion_index,
     )
     db.add(criterion)
     db.commit()
