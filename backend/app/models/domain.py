@@ -99,6 +99,7 @@ class Judge(TimestampMixin, Base):
     external_id: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
 
     assignments: Mapped[list[Assignment]] = relationship(back_populates="judge")
 
