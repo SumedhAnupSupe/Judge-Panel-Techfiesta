@@ -51,6 +51,21 @@ def _ensure_versionable(rubric: Rubric) -> None:
         )
 
 
+def _copy_criteria(source: Rubric, target_rubric_id: UUID) -> list[Criterion]:
+    """Build independent criterion rows while preserving the source ordering and values."""
+    return [
+        Criterion(
+            rubric_id=target_rubric_id,
+            name=item.name,
+            description=item.description,
+            max_marks=item.max_marks,
+            order_index=item.order_index,
+            is_active=item.is_active,
+        )
+        for item in sorted(source.criteria, key=lambda item: item.order_index)
+    ]
+
+
 def _response(rubric: Rubric) -> RubricResponse:
     criteria = sorted(rubric.criteria, key=lambda item: item.order_index)
     max_total = sum(
@@ -114,17 +129,7 @@ def create_rubric_version(
     db.add(new_rubric)
     db.flush()
 
-    for criterion in sorted(source.criteria, key=lambda item: item.order_index):
-        db.add(
-            Criterion(
-                rubric_id=new_rubric.id,
-                name=criterion.name,
-                description=criterion.description,
-                max_marks=criterion.max_marks,
-                order_index=criterion.order_index,
-                is_active=criterion.is_active,
-            )
-        )
+    db.add_all(_copy_criteria(source, new_rubric.id))
 
     try:
         db.commit()
