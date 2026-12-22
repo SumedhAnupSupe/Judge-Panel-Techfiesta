@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -216,7 +216,7 @@ def freeze_rubric(
     """Irreversibly freeze an active rubric before judging begins."""
     rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_freezable(rubric)
-    frozen_at = datetime.now(timezone.utc)
+    frozen_at = datetime.now(UTC)
     rubric.status = RubricStatus.FROZEN
     rubric.frozen_at = frozen_at
     rubric.effective_at = frozen_at
