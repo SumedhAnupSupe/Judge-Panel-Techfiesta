@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.api.v1.rubrics import _ensure_editable, _response
 from app.models.enums import EvaluationRound, RubricStatus
-from app.schemas.rubric import CriterionCreate, CriterionReorder
+from app.schemas.rubric import CriterionCreate, CriterionReorder, CriterionUpdate
 
 
 def test_rubric_max_total_is_calculated_from_active_criteria_only() -> None:
@@ -77,3 +77,14 @@ def test_reorder_payload_requires_uuid_values() -> None:
     payload = CriterionReorder(criterion_ids=[first, second])
 
     assert payload.criterion_ids == [first, second]
+
+
+def test_criterion_update_rejects_explicit_null_for_non_nullable_fields() -> None:
+    with pytest.raises(ValueError, match="Fields cannot be null: name"):
+        CriterionUpdate.model_validate({"name": None})
+
+
+def test_criterion_update_allows_omitted_fields() -> None:
+    update = CriterionUpdate.model_validate({"is_active": False})
+
+    assert update.model_dump(exclude_unset=True) == {"is_active": False}
