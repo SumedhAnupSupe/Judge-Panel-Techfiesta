@@ -104,3 +104,29 @@ def test_criterion_update_rejects_explicit_null_for_non_nullable_fields() -> Non
 def test_criterion_update_allows_omitted_fields() -> None:
     update = CriterionUpdate.model_validate({"is_active": False})
     assert update.model_dump(exclude_unset=True) == {"is_active": False}
+
+def test_version_copy_preserves_criteria_values_and_order_without_reusing_rows() -> None:
+    source_id, target_id = uuid4(), uuid4()
+    source = SimpleNamespace(
+        criteria=[
+            SimpleNamespace(
+                name="Presentation", description="Clarity", max_marks=Decimal("10.00"),
+                order_index=1, is_active=False,
+            ),
+            SimpleNamespace(
+                name="Innovation", description="Originality", max_marks=Decimal("20.00"),
+                order_index=0, is_active=True,
+            ),
+        ]
+    )
+
+    from app.api.v1.rubrics import _copy_criteria
+
+    copied = _copy_criteria(source, target_id)
+
+    assert [item.name for item in copied] == ["Innovation", "Presentation"]
+    assert [item.order_index for item in copied] == [0, 1]
+    assert [item.is_active for item in copied] == [True, False]
+    assert all(item.rubric_id == target_id for item in copied)
+    assert all(item.rubric_id != source_id for item in copied)
+    assert [item.max_marks for item in copied] == [Decimal("20.00"), Decimal("10.00")]
