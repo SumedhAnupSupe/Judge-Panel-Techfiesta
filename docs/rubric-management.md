@@ -1,6 +1,8 @@
 # Rubric management API
 
-BE-06 provides admin-only rubric configuration for the supported `online` and `finale` rounds.
+BE-06 provides admin-only rubric configuration for two independent evaluation rounds: `online` and `offline`.
+
+Each round has its own rubric versions, criteria, maximum marks, judge assignments, evaluations, and scoring records. The same API and database tables support both rounds; every record is scoped by its round and rubric relationship. Online and offline scores are never combined automatically.
 
 All routes are under `/api/v1/rubrics` and require an authenticated admin session. The router uses the shared `require_admin` dependency from BE-05; judges and unauthenticated users cannot manage rubrics.
 
@@ -17,11 +19,22 @@ All routes are under `/api/v1/rubrics` and require an authenticated admin sessio
 
 ## Create a rubric
 
+Create an online rubric:
+
 ```http
 POST /api/v1/rubrics
 Content-Type: application/json
 
 {"round": "online"}
+```
+
+Create an offline rubric:
+
+```http
+POST /api/v1/rubrics
+Content-Type: application/json
+
+{"round": "offline"}
 ```
 
 Rubric versions are numbered independently per round. A new rubric starts in `draft` status.
@@ -75,6 +88,8 @@ The backend assigns contiguous zero-based order indices. Partial lists, duplicat
 - Every rubric response includes `max_total`, calculated by the backend as the sum of `max_marks` for active criteria. Clients must not submit or calculate this value themselves.
 - Criteria are returned in `order_index` order.
 - Criteria are deactivated rather than deleted so that future evaluation records can preserve references.
+- Online and offline rubric versions are numbered independently.
+- The API round values are `online` and `offline`; `finale` is not a supported round value.
 
 ## Validation
 
