@@ -154,12 +154,7 @@ def reorder_criteria(
             detail="criterion_ids must contain every criterion in this rubric exactly once",
         )
 
-    # Move to temporary negative positions first to avoid unique-order conflicts
-    # if a future database constraint enforces unique (rubric_id, order_index).
     by_id = {item.id: item for item in rubric.criteria}
-    for index, criterion_id in enumerate(requested_ids):
-        by_id[criterion_id].order_index = -(index + 1)
-    db.flush()
     for index, criterion_id in enumerate(requested_ids):
         by_id[criterion_id].order_index = index
     db.commit()
