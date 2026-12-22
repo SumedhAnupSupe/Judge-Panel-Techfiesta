@@ -54,7 +54,7 @@ def test_marks_are_unique_per_evaluation_and_criterion() -> None:
 
 
 def test_round_values_match_the_product_specification() -> None:
-    assert {round_type.value for round_type in EvaluationRound} == {"online", "finale"}
+    assert {round_type.value for round_type in EvaluationRound} == {"online", "offline"}
 
 
 def test_team_and_judge_are_linked_to_assignments() -> None:
