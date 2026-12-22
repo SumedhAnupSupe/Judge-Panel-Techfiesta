@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.dependencies import Principal, require_admin
 from app.database.session import get_db
 from app.models import Criterion, Rubric
-from app.models.enums import RubricStatus
+from app.models.enums import EvaluationRound, RubricStatus
 from app.schemas.rubric import (
     CriterionCreate,
     CriterionReorder,
@@ -34,8 +35,34 @@ def _load_rubric(db: Session, rubric_id: UUID) -> Rubric:
 
 
 def _ensure_editable(rubric: Rubric) -> None:
-    if rubric.status != RubricStatus.DRAFT:
+    if rubric.status not in {RubricStatus.DRAFT, RubricStatus.ACTIVE}:
         raise HTTPException(status_code=409, detail="Frozen rubrics cannot be modified")
+
+
+def _ensure_has_active_criteria(rubric: Rubric) -> None:
+    if not any(item.is_active for item in rubric.criteria):
+        raise HTTPException(
+            status_code=422,
+            detail="A rubric must contain at least one active criterion",
+        )
+
+
+def _ensure_activatable(rubric: Rubric) -> None:
+    if rubric.status != RubricStatus.DRAFT:
+        raise HTTPException(
+            status_code=409,
+            detail="Only draft rubrics can be activated",
+        )
+    _ensure_has_active_criteria(rubric)
+
+
+def _ensure_freezable(rubric: Rubric) -> None:
+    if rubric.status != RubricStatus.ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail="Only active rubrics can be frozen",
+        )
+    _ensure_has_active_criteria(rubric)
 
 
 def _ensure_versionable(rubric: Rubric) -> None:
@@ -44,11 +71,7 @@ def _ensure_versionable(rubric: Rubric) -> None:
             status_code=409,
             detail="Only frozen rubrics can be used as the source of a new version",
         )
-    if not any(item.is_active for item in rubric.criteria):
-        raise HTTPException(
-            status_code=422,
-            detail="A rubric version must contain at least one active criterion",
-        )
+    _ensure_has_active_criteria(rubric)
 
 
 def _copy_criteria(source: Rubric, target_rubric_id: UUID) -> list[Criterion]:
@@ -80,6 +103,30 @@ def _response(rubric: Rubric) -> RubricResponse:
         max_total=max_total,
         criteria=[CriterionResponse.model_validate(item) for item in criteria],
     )
+
+
+def get_applicable_frozen_rubric(db: Session, round: EvaluationRound) -> Rubric:
+    """Return the latest frozen rubric for a round.
+
+    Evaluation creation must persist this exact rubric ID on the evaluation;
+    it must never resolve the rubric again when reading historical scores.
+    """
+    rubric = db.scalar(
+        select(Rubric)
+        .options(selectinload(Rubric.criteria))
+        .where(
+            Rubric.round == round,
+            Rubric.status == RubricStatus.FROZEN,
+        )
+        .order_by(Rubric.version.desc())
+        .limit(1)
+    )
+    if rubric is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"No frozen rubric is available for the {round.value} round",
+        )
+    return rubric
 
 
 @router.post("", response_model=RubricResponse, status_code=status.HTTP_201_CREATED)
@@ -141,6 +188,37 @@ def create_rubric_version(
         ) from None
 
     return _response(_load_rubric(db, new_rubric.id))
+
+
+@router.post("/{rubric_id}/activate", response_model=RubricResponse)
+def activate_rubric(
+    rubric_id: UUID,
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_admin),
+):
+    """Move a configured draft into the active, pre-judging state."""
+    rubric = _load_rubric(db, rubric_id)
+    _ensure_activatable(rubric)
+    rubric.status = RubricStatus.ACTIVE
+    db.commit()
+    return _response(_load_rubric(db, rubric_id))
+
+
+@router.post("/{rubric_id}/freeze", response_model=RubricResponse)
+def freeze_rubric(
+    rubric_id: UUID,
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_admin),
+):
+    """Irreversibly freeze an active rubric before judging begins."""
+    rubric = _load_rubric(db, rubric_id)
+    _ensure_freezable(rubric)
+    frozen_at = datetime.now(timezone.utc)
+    rubric.status = RubricStatus.FROZEN
+    rubric.frozen_at = frozen_at
+    rubric.effective_at = frozen_at
+    db.commit()
+    return _response(_load_rubric(db, rubric_id))
 
 
 @router.get("", response_model=list[RubricResponse])
