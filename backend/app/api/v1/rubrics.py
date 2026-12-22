@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.dependencies import Principal, require_admin
@@ -37,6 +38,34 @@ def _ensure_editable(rubric: Rubric) -> None:
         raise HTTPException(status_code=409, detail="Frozen rubrics cannot be modified")
 
 
+def _ensure_versionable(rubric: Rubric) -> None:
+    if rubric.status != RubricStatus.FROZEN:
+        raise HTTPException(
+            status_code=409,
+            detail="Only frozen rubrics can be used as the source of a new version",
+        )
+    if not any(item.is_active for item in rubric.criteria):
+        raise HTTPException(
+            status_code=422,
+            detail="A rubric version must contain at least one active criterion",
+        )
+
+
+def _copy_criteria(source: Rubric, target_rubric_id: UUID) -> list[Criterion]:
+    """Build independent criterion rows while preserving the source ordering and values."""
+    return [
+        Criterion(
+            rubric_id=target_rubric_id,
+            name=item.name,
+            description=item.description,
+            max_marks=item.max_marks,
+            order_index=item.order_index,
+            is_active=item.is_active,
+        )
+        for item in sorted(source.criteria, key=lambda item: item.order_index)
+    ]
+
+
 def _response(rubric: Rubric) -> RubricResponse:
     criteria = sorted(rubric.criteria, key=lambda item: item.order_index)
     max_total = sum(
@@ -64,8 +93,54 @@ def create_rubric(
     )
     rubric = Rubric(round=data.round, version=(latest_version or 0) + 1)
     db.add(rubric)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A rubric version was created concurrently; retry the request",
+        ) from None
     return _response(_load_rubric(db, rubric.id))
+
+
+@router.post(
+    "/{rubric_id}/versions",
+    response_model=RubricResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_rubric_version(
+    rubric_id: UUID,
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_admin),
+):
+    """Create an independent draft by copying a frozen rubric and its criteria."""
+    source = _load_rubric(db, rubric_id)
+    _ensure_versionable(source)
+
+    latest_version = db.scalar(
+        select(func.max(Rubric.version)).where(Rubric.round == source.round)
+    )
+    new_rubric = Rubric(
+        round=source.round,
+        version=(latest_version or 0) + 1,
+        status=RubricStatus.DRAFT,
+    )
+    db.add(new_rubric)
+    db.flush()
+
+    db.add_all(_copy_criteria(source, new_rubric.id))
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A rubric version was created concurrently; retry the request",
+        ) from None
+
+    return _response(_load_rubric(db, new_rubric.id))
 
 
 @router.get("", response_model=list[RubricResponse])
