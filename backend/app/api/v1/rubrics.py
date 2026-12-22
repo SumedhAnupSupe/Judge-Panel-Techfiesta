@@ -302,7 +302,7 @@ def update_criterion(
     db: Session = Depends(get_db),
     _: Principal = Depends(require_admin),
 ):
-    rubric = _load_rubric(db, rubric_id)
+    rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_editable(rubric)
     criterion = next((item for item in rubric.criteria if item.id == criterion_id), None)
     if criterion is None:
@@ -321,7 +321,7 @@ def reorder_criteria(
     db: Session = Depends(get_db),
     _: Principal = Depends(require_admin),
 ):
-    rubric = _load_rubric(db, rubric_id)
+    rubric = _load_rubric(db, rubric_id, for_update=True)
     _ensure_editable(rubric)
     current_ids = {item.id for item in rubric.criteria}
     requested_ids = data.criterion_ids
