@@ -1,143 +1,85 @@
 # PS04 evaluation export contract
 
-- **Contract version:** 1.0 (draft, pending PS04 confirmation)
-- **Owner:** PS03 supplies the export; PS04 consumes it and calculates final team scores.
+- **Contract version:** 1.0 (proposed; pending PS04 confirmation)
+- **Owner:** PS03 provides judge-assignment and submitted-evaluation data; PS04 consumes it for results processing.
+- **Formats:** CSV and structured JSON are both required contract formats.
 
-This document defines the data PS03 can export from its existing evaluation records. It is a data contract only: it does not add an API, database field, score calculation, or delivery mechanism.
+This document defines the data contract for BE-21. It describes the payload shape and semantics only; it does not implement an API, database field, score calculation, or delivery mechanism.
 
-## Proposed contract decisions (pending PS04 confirmation)
+## Contract principles
 
-- The export represents **every expected judge-assignment**. An assignment is the record linking one judge, one team, and one round.
-- The primary export form is CSV with **one row per assignment**. It is not one row per criterion.
-- Team and judge records include both their internal UUID and their stable external ID.
-- Criterion scores are carried in `criterion_marks_json`. This allows a row to describe the exact rubric version used even when different evaluations use different rubric versions.
-- PS03 supplies individual evaluation totals and criterion marks only. **PS04 calculates the final team score.** PS03 neither exports a final team-score field nor defines or infers an aggregation formula.
-- Judge comments are excluded. They are private and must not appear in JSON, CSV, or a future export implementation.
+- An assignment links one judge, one team, and one round. It represents an expected evaluation, whether or not the judge has started.
+- Expected-assignment context and submitted score data are distinct concepts. The export may identify assignments that are not yet submitted so PS04 can determine completeness, but it must never expose draft or reopened marks as valid scores.
+- Only an evaluation whose current status is `submitted` contributes evaluation details to the submitted-evaluation portion of the export.
+- Team and judge records include internal UUIDs and stable external IDs.
+- Criterion marks belong to the exact rubric version referenced by the evaluation.
+- PS03 exports individual judge evaluations only. It does not calculate or export a final team score. The final aggregation rule and ownership must be confirmed by the PS04 stakeholders.
+- Judge comments and other private or unnecessary data are excluded.
 
-## Record scope and statuses
+## Scope and assignment states
 
-Within the selected round/filter scope, the export includes every team that has
-at least one expected `Assignment`. For every included team, it includes one
-row for every expected judge-assignment, whether or not an `Evaluation`
-exists and whether its status is `draft`, `submitted`, or `reopened`.
+Within the selected round/filter scope, include every expected assignment for teams that have at least one assignment. Each assignment appears once. A team with multiple expected judges therefore has multiple assignment records. Teams without an expected assignment are outside the export scope unless PS04 explicitly requests them.
 
-Each row represents one judge-assignment, not one team. A team with multiple
-expected judges therefore has multiple rows. Teams without any expected
-assignments do not receive rows unless a separate requirement confirms that
-they must be included.
+The assignment state is derived as follows:
 
-The CSV is a snapshot of the latest persisted database state when the export
-is generated. Rows are sorted deterministically by `team_id` ascending and
-then `judge_id` ascending.
-
-| Export status | Source | Meaning |
+| Assignment state | Source | Meaning |
 |---|---|---|
-| `not_evaluated` | Assignment exists; no Evaluation exists | The expected judge has not started an evaluation. This is an export-only value, not a database enum value. |
-| `draft` | `Evaluation.status = draft` | An evaluation exists but is not submitted. |
-| `submitted` | `Evaluation.status = submitted` | The evaluation is submitted. |
-| `reopened` | `Evaluation.status = reopened` | A previously submitted evaluation was reopened and the judge's latest submission is still required. |
+| `not_evaluated` | Assignment exists; no Evaluation exists | The judge has not started. |
+| `draft` | `Evaluation.status = draft` | Work is in progress and is not a submitted score. |
+| `submitted` | `Evaluation.status = submitted` | The current evaluation is submitted and eligible for score export. |
+| `reopened` | `Evaluation.status = reopened` | A previously submitted evaluation was reopened; the latest evaluation is not currently eligible for score export. |
 
-The implemented database values are `online` and `offline` for `round`, and `draft`, `submitted`, and `reopened` for an evaluation status. Do not use the stale `finale` value in new contract material.
+These are export state values; `not_evaluated` is not a database enum. The database round values are `online` and `offline`.
 
-## Fields
+**Score eligibility rule:** Evaluation identifiers, rubric details, criterion marks, individual total, maximum total, and submitted timestamp are included as score data only when the current evaluation state is `submitted`. For `not_evaluated`, `draft`, and `reopened`, those evaluation-detail fields are null/empty. In particular, do not export partially entered draft marks or marks from a reopened evaluation. Assignment identity and assignment state remain available to communicate expected-judge completeness.
 
-All UUID values are serialized as canonical UUID strings. Decimal score values are JSON numbers in the JSON representation and decimal strings in CSV. Timestamps, when present, are ISO 8601 timestamps with an offset.
+The export is a snapshot of the latest persisted state at generation time. Rows are sorted deterministically by `team_id` ascending and then `judge_id` ascending.
+
+## Shared field definitions
+
+All UUIDs are serialized as canonical UUID strings. JSON represents decimal scores as JSON numbers; CSV represents them as decimal strings using a period as the decimal separator. Timestamps are ISO 8601 strings with an explicit UTC offset.
 
 | Field | Type | Nullable | Meaning / source |
 |---|---|---:|---|
-| `assignment_id` | UUID string | No | Internal `Assignment.id`; the row's expected judge-assignment identifier. |
-| `assignment_external_id` | string | Yes | `Assignment.external_id`; the model permits it to be absent. |
-| `round` | string enum | No | Assignment round: `online` or `offline`. |
+| `assignment_id` | UUID string | No | Internal `Assignment.id`. |
+| `assignment_external_id` | string | Yes | Stable `Assignment.external_id`; the model permits it to be absent. |
+| `round` | string enum | No | `online` or `offline`. |
 | `team_id` | UUID string | No | Internal `Team.id`. |
 | `team_external_id` | string | No | Stable `Team.external_id`. |
 | `judge_id` | UUID string | No | Internal `Judge.id`. |
 | `judge_external_id` | string | No | Stable `Judge.external_id`. |
-| `evaluation_id` | UUID string | Yes | Internal `Evaluation.id`; null for `not_evaluated`. |
-| `evaluation_status` | string enum | No | One of the four export statuses above. |
-| `submitted_at` | ISO 8601 timestamp string | Yes | Stored `Evaluation.submitted_at`; null when no value is stored. See the open timestamp question below. |
-| `rubric_id` | UUID string | Yes | Internal `Rubric.id` pinned by the evaluation; null for `not_evaluated`. |
-| `rubric_version` | integer | Yes | `Rubric.version`; null for `not_evaluated`. Versions are unique only within a round. |
-| `evaluation_total_score` | decimal | Yes | Backend-persisted `Evaluation.total_score`, not a PS04 final team score; null for `not_evaluated`, `draft`, and `reopened`. |
-| `evaluation_max_total` | decimal | Yes | Backend-persisted `Evaluation.max_total` for that evaluation's rubric snapshot; null for `not_evaluated`, `draft`, and `reopened`. |
-| `criterion_marks_json` | JSON array encoded as a CSV field | Yes | Criterion entries for the evaluation's exact rubric; null for `not_evaluated`. Each entry contains `criterion_id`, `marks`, and `max_marks`. |
+| `assignment_status` | string enum | No | One of `not_evaluated`, `draft`, `submitted`, or `reopened`. |
 
-`criterion_marks_json` entries have this shape:
+The following fields describe an eligible submitted evaluation. They are null/empty unless `assignment_status = submitted`.
+
+| Field | Type | Nullable | Meaning / source |
+|---|---|---:|---|
+| `evaluation_id` | UUID string | Yes | Internal `Evaluation.id`. |
+| `submitted_at` | ISO 8601 timestamp string | Yes | Stored `Evaluation.submitted_at`. |
+| `rubric_id` | UUID string | Yes | Internal `Rubric.id` pinned by the evaluation. |
+| `rubric_version` | integer | Yes | `Rubric.version`; versions are unique within a round. |
+| `evaluation_total_score` | decimal | Yes | Backend-persisted individual `Evaluation.total_score`; never a final team score. |
+| `evaluation_max_total` | decimal | Yes | Backend-persisted `Evaluation.max_total` for the evaluation's rubric snapshot. |
+| `criterion_marks` | array / JSON | Yes | Submitted criterion marks for the exact rubric version. |
+
+Each `criterion_marks` entry has this shape:
 
 | Key | Type | Nullable | Meaning / source |
 |---|---|---:|---|
 | `criterion_id` | UUID string | No | Internal `Criterion.id`. |
-| `marks` | decimal | No | `EvaluationMark.marks`. |
-| `max_marks` | decimal | No | `Criterion.max_marks` from the criterion referenced by the mark. |
+| `marks` | decimal | No | Persisted `EvaluationMark.marks`. |
+| `max_marks` | decimal | No | `Criterion.max_marks` for that criterion. |
 
-An evaluation may have fewer mark rows than its rubric has criteria, especially while it is a draft. Missing marks must never be silently turned into zero.
+A submitted evaluation should contain the marks required by the scoring/submission rules. Missing marks must not be silently converted to zero. The export must use persisted backend totals and must not trust or calculate from client-supplied totals.
 
-## Proposed lifecycle and score-availability semantics
+## JSON export format
 
-The rules in this section are **proposed PS03 contract decisions pending PS04
-confirmation**. They preserve one current-export row per assignment and do not
-add fields or a PS03 final-score calculation.
-
-### Draft evaluations
-
-- Export any partially entered criterion marks that are currently saved.
-- Set `evaluation_status` to `draft`.
-- Set `evaluation_total_score` and `evaluation_max_total` to null, even if
-  marks are present.
-- Draft marks are not valid submitted scores. PS04 must not use a draft
-  evaluation when calculating a final team score.
-
-### Reopened evaluations
-
-- When an admin reopens an evaluation, set `evaluation_status` to `reopened`.
-- Export current saved criterion marks when they are available.
-- Set `evaluation_total_score` and `evaluation_max_total` to null while the
-  evaluation is reopened. Reopened marks are not valid submitted scores and
-  PS04 must not use them in a final team score.
-- The assigned judge, not the admin, edits and resubmits the evaluation.
-- Reopening is intended to require an admin reason.
-
-### Resubmitted evaluations
-
-- Export only the latest persisted state of an evaluation; do not emit a
-  second row for an earlier draft, submission, or reopening.
-- Once the judge resubmits, export the updated criterion marks and the newly
-  calculated individual evaluation total and maximum with
-  `evaluation_status` set to `submitted`.
-- Earlier values and actions belong in audit history, not duplicate rows in
-  the current export.
-
-### Final team score
-
-PS04 calculates the final team score. It must remain unavailable until every
-expected judge has submitted that judge's latest evaluation. A `draft`,
-`reopened`, or `not_evaluated` assignment makes the final team score
-unavailable. This is a PS04 consumption rule: PS03 supplies only individual
-evaluation data and does not add a final-score field to this export.
-
-## Intended audit history
-
-Audit history is intended to preserve relevant lifecycle changes separately
-from the one-row current export. For each applicable event it should record:
-
-- the actor (admin or judge);
-- the action performed;
-- previous and new values where applicable;
-- the reopening reason; and
-- the event timestamp.
-
-The existing `EvaluationAudit` model has `actor_id`, `actor_type`, `action`,
-`old_values`, `new_values`, `reason`, and `created_at` fields. This verifies
-that the data model can represent these audit details. It does **not** verify
-that every intended action is currently logged, that reopening reasons are
-enforced, or that the intended lifecycle workflow has been implemented.
-
-## JSON representation
-
-JSON is included here as an unambiguous representation of one CSV row, not a confirmed delivery format. The outer `contract_version` is export metadata, not a persisted PS03 domain field.
+JSON is a supported export format, not merely an illustration of a CSV row. The top-level object contains contract metadata, the selected round, all expected assignments, and a separate collection containing only eligible submitted evaluations.
 
 ```json
 {
   "contract_version": "1.0",
+  "round": "online",
   "assignments": [
     {
       "assignment_id": "d6d3177b-e93d-4a49-91db-5f1a2d515651",
@@ -147,14 +89,29 @@ JSON is included here as an unambiguous representation of one CSV row, not a con
       "team_external_id": "team-001",
       "judge_id": "ed0b9647-f40a-45c2-a073-755eb673ef55",
       "judge_external_id": "judge-001",
+      "assignment_status": "submitted"
+    },
+    {
+      "assignment_id": "7d6d3177-e93d-4a49-91db-5f1a2d515652",
+      "assignment_external_id": "assignment-002",
+      "round": "online",
+      "team_id": "1ba85512-688b-4c8a-a947-903d91544c8c",
+      "team_external_id": "team-001",
+      "judge_id": "ed0b9647-f40a-45c2-a073-755eb673ef56",
+      "judge_external_id": "judge-002",
+      "assignment_status": "draft"
+    }
+  ],
+  "submitted_evaluations": [
+    {
+      "assignment_id": "d6d3177b-e93d-4a49-91db-5f1a2d515651",
       "evaluation_id": "5c27486e-da65-4d0e-a9fc-9b959a9db9d1",
-      "evaluation_status": "submitted",
       "submitted_at": "2026-12-22T00:00:00+00:00",
       "rubric_id": "b99c749b-a57c-49a6-b0b7-c91d7d85bf16",
       "rubric_version": 1,
       "evaluation_total_score": 86.00,
       "evaluation_max_total": 100.00,
-      "criterion_marks_json": [
+      "criterion_marks": [
         {
           "criterion_id": "62a27c56-3ad6-4fc1-baf0-2f838184f6c6",
           "marks": 22.00,
@@ -181,50 +138,66 @@ JSON is included here as an unambiguous representation of one CSV row, not a con
 }
 ```
 
-The UUIDs above are illustrative only. They do not identify fixture or production records.
+The UUIDs are illustrative only. They do not identify fixture or production records. Every `submitted_evaluations[].assignment_id` must reference exactly one assignment in the `assignments` array whose `assignment_status` is `submitted`. No evaluation payload is emitted for draft, reopened, or not-evaluated assignments.
 
-## CSV representation
+## CSV export format
 
-The CSV uses UTF-8 encoding, a header row, comma delimiters, and standard CSV quoting. `criterion_marks_json` is a JSON array serialized into one quoted CSV cell. The header order is part of version 1.0:
+CSV is also a supported export format. It uses UTF-8 encoding, a header row, comma delimiters, standard CSV quoting, and the following fixed header order. There is one row per expected assignment. Assignment identity/state columns are populated for every assignment; evaluation-detail columns are populated only for submitted assignments and are empty otherwise.
 
 ```text
-assignment_id,assignment_external_id,round,team_id,team_external_id,judge_id,judge_external_id,evaluation_id,evaluation_status,submitted_at,rubric_id,rubric_version,evaluation_total_score,evaluation_max_total,criterion_marks_json
+assignment_id,assignment_external_id,round,team_id,team_external_id,judge_id,judge_external_id,assignment_status,evaluation_id,submitted_at,rubric_id,rubric_version,evaluation_total_score,evaluation_max_total,criterion_marks_json
 ```
 
 Representative submitted row:
 
 ```csv
-d6d3177b-e93d-4a49-91db-5f1a2d515651,assignment-001,online,1ba85512-688b-4c8a-a947-903d91544c8c,team-001,ed0b9647-f40a-45c2-a073-755eb673ef55,judge-001,5c27486e-da65-4d0e-a9fc-9b959a9db9d1,submitted,2026-12-22T00:00:00+00:00,b99c749b-a57c-49a6-b0b7-c91d7d85bf16,1,86.00,100.00,"[{""criterion_id"":""62a27c56-3ad6-4fc1-baf0-2f838184f6c6"",""marks"":22.00,""max_marks"":25.00},{""criterion_id"":""0a748aa4-1c94-4f49-9db2-66f74a4c8397"",""marks"":20.00,""max_marks"":25.00},{""criterion_id"":""c6dcc94c-5b12-4bd0-a51e-6c67880e4854"",""marks"":23.00,""max_marks"":25.00},{""criterion_id"":""8f68a8c4-2e0a-4cc3-b1e8-747761856469"",""marks"":21.00,""max_marks"":25.00}]"
+d6d3177b-e93d-4a49-91db-5f1a2d515651,assignment-001,online,1ba85512-688b-4c8a-a947-903d91544c8c,team-001,ed0b9647-f40a-45c2-a073-755eb673ef55,judge-001,submitted,5c27486e-da65-4d0e-a9fc-9b959a9db9d1,2026-12-22T00:00:00+00:00,b99c749b-a57c-49a6-b0b7-c91d7d85bf16,1,86.00,100.00,"[{""criterion_id"":""62a27c56-3ad6-4fc1-baf0-2f838184f6c6"",""marks"":22.00,""max_marks"":25.00}]"
 ```
 
-The sample is one row from the deterministic `team_id`, then `judge_id`,
-ordering. It does not stand for a team summary: another expected judge for
-the same team produces another row. For a `not_evaluated` assignment,
-`evaluation_id`, `submitted_at`, `rubric_id`, `rubric_version`,
-`evaluation_total_score`, `evaluation_max_total`, and
-`criterion_marks_json` are null in JSON and empty CSV cells. The row still
-carries all assignment, team, judge, and round fields.
+Representative draft row (evaluation-detail columns are empty):
 
-## Privacy and provenance boundaries
+```csv
+7d6d3177-e93d-4a49-91db-5f1a2d515652,assignment-002,online,1ba85512-688b-4c8a-a947-903d91544c8c,team-001,ed0b9647-f40a-45c2-a073-755eb673ef56,judge-002,draft,,,,,,,
+```
 
-- Never export `Evaluation.comments`.
-- Never export judge email addresses, passwords, password hashes, session data, team submission URLs, or presentation URLs.
-- The proposed export contains internal UUIDs and external IDs. It does not include display names unless PS04 requests a separately reviewed change.
-- Audit metadata is not exported in version 1.0. The current model can retain audit action, actor ID/type, reason, before/after JSON, and event time, but PS04 has not specified an audit-data need.
+The JSON and CSV formats carry equivalent assignment and submitted-evaluation information. The CSV `criterion_marks_json` cell contains a JSON array encoded as a quoted CSV field. CSV escaping must follow standard CSV rules.
 
-There is no Event entity or event identifier in the current model. `round` is the available event-context field; no event field is introduced by this contract.
+## Lifecycle and score availability
+
+- **Not evaluated:** Export the expected assignment and `not_evaluated` state. Do not emit evaluation details.
+- **Draft:** Export the expected assignment and `draft` state only. Do not export partially entered marks, evaluation totals, or rubric details.
+- **Reopened:** Export the expected assignment and `reopened` state only. Do not export the previously submitted or currently edited marks as an eligible score.
+- **Submitted:** Export the assignment and its latest persisted submitted evaluation, including rubric version, criterion marks, individual total, maximum total, and submission timestamp.
+- **Resubmitted:** Export only the latest submitted state. Earlier drafts/submissions/reopenings are not duplicate current rows; their history belongs in audit records.
+
+PS04 must not treat an assignment in `not_evaluated`, `draft`, or `reopened` state as having a valid submitted score. Whether the final team score is withheld until every expected judge has submitted is a proposed PS04 consumption rule and requires confirmation by PS04. PS03 does not define an aggregation formula or export a final team-score field.
+
+## Privacy, provenance, and audit boundaries
+
+Never export:
+- `Evaluation.comments`;
+- judge email addresses, passwords, password hashes, or session data;
+- team submission URLs or presentation URLs; or
+- audit actor details or private audit payloads in contract version 1.0.
+
+The export contains only the identifiers and score information defined above. Audit history may retain actor, action, previous/new values, reopening reason, and timestamp in the PS03 audit model, but it is not part of this export contract unless PS04 requests a separately reviewed extension.
+
+There is no Event entity or event identifier in the current model. `round` is the available event-context field; this contract does not invent an event identifier.
 
 ## Versioning and compatibility
 
-Version 1.0 defines the field names, header order, status values, and nested criterion shape above. A compatible future version may add optional fields or optional keys to a criterion entry. Renaming/removing a field, changing a field type or nullability, changing a status meaning, or changing CSV header order requires a new major contract version and PS04 agreement.
+Contract version 1.0 defines field names, types, nullability, CSV header order, assignment states, and the nested criterion shape. Compatible additions may add optional fields or optional criterion keys. Renaming/removing fields, changing types or nullability, changing state semantics, or changing CSV header order requires a new major contract version and agreement with PS04.
 
-Consumers must use `rubric_id`, `rubric_version`, and criterion UUIDs rather than assume a fixed list or order of criteria. This is what keeps the export compatible with multiple rubric versions.
+Consumers must use `rubric_id`, `rubric_version`, and criterion UUIDs rather than assume a fixed list or order of criteria.
 
-## PS04 confirmation still required
+## Decisions requiring PS04 confirmation
 
-1. What is the required lifecycle meaning of `submitted_at` after an evaluation is reopened and then resubmitted? The model has one nullable `submitted_at` column, but current documentation does not define whether it is cleared on reopening or replaced on resubmission. Until confirmed, the export reports only the stored value.
-2. Does PS04 need audit history as a separate future export or feed? Version 1.0 exports only current assignment rows, not audit events.
-3. Is JSON also a delivery format, or is it only a contract example while CSV is the sole required deliverable?
-4. Is UTF-8 comma-delimited CSV acceptable, and should numeric CSV values always use `.` with two decimal places?
-5. Does PS04 need a separately supplied event identifier? No such field is currently stored by PS03.
-6. How should PS04 receive schema version metadata for CSV (for example, a response header or a versioned filename) if it needs machine-readable version selection?
+The following points are explicitly provisional and must be confirmed with the PS04 team before BE-21 implementation is treated as the final integration agreement:
+
+1. **Final score ownership and aggregation:** Confirm that PS04 calculates the final team score and specify the aggregation rule there. PS03 exports individual submitted evaluations only.
+2. **Completion rule:** Confirm whether the final team score must remain unavailable until every expected judge assignment is submitted.
+3. **Resubmission timestamp:** Confirm whether reopening clears `submitted_at` and whether resubmission replaces it with the latest submission timestamp. Until decided, export the currently persisted value for submitted evaluations.
+4. **Audit feed:** Confirm whether audit history is needed as a separate export/feed. It is excluded from version 1.0.
+5. **CSV numeric formatting:** Confirm that decimal values use a period and a fixed two-decimal representation.
+6. **Version metadata transport:** Confirm how consumers should identify the contract version for CSV (for example, a versioned filename or response metadata).
+7. **Round/filter scope:** Confirm whether consumers request one round per export or may request both rounds together. The `round` field remains present on every assignment either way.
