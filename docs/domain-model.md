@@ -95,8 +95,8 @@ erDiagram
 
 | Enum | Values | Meaning |
 |---|---|---|
-| `EvaluationRound` | `online`, `finale` | The two independently configured judging rounds. |
-| `RubricStatus` | `draft`, `frozen` | A draft rubric is configurable; a frozen rubric is immutable to application workflows. |
+| `EvaluationRound` | `online`, `offline` | The two independently configured judging rounds. |
+| `RubricStatus` | `draft`, `active`, `frozen` | A draft rubric is configurable, an active rubric is ready for final preparation, and a frozen rubric is immutable to application workflows. |
 | `EvaluationStatus` | `draft`, `submitted`, `reopened` | `not_started` is represented by an assignment with no evaluation row. |
 | `AuditActorType` | `admin`, `judge`, `system` | Principal responsible for an audit event. |
 | `AuditAction` | `draft_saved`, `submitted`, `reopened`, `resubmitted`, `marks_updated` | Evaluation lifecycle event. |
@@ -106,7 +106,7 @@ erDiagram
 1. An assignment identifies exactly one judge, one team, and one round. The database enforces uniqueness across `(team_id, judge_id, round)`.
 2. An assignment has zero or one evaluation. No evaluation row means **Not started**; this avoids creating placeholder evaluations for every expected assignment.
 3. An evaluation references one specific rubric row, not merely a round. That row's version is therefore retained even if a later rubric version is created.
-4. A rubric version is unique within its round. Online and finale versions are independent.
+4. A rubric version is unique within its round. Online and offline versions are independent.
 5. A criterion belongs to one rubric. Its maximum must be positive and its display order non-negative. Deactivation is represented by `is_active = false`; historical criteria should not be physically deleted once used.
 6. An evaluation has at most one mark per criterion. Marks are non-negative at the database layer; the scoring service must additionally enforce the criterion maximum and verify that the criterion belongs to the evaluation's exact rubric.
 7. `total_score` and `max_total` are persisted snapshots for ranking/export. The scoring service recalculates both from the rubric and marks; client-supplied totals are never trusted.
