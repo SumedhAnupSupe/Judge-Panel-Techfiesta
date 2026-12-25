@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
-from app.models.enums import EvaluationRound, RubricStatus
+from app.models.enums import EvaluationRound
 from app.schemas.assignment import AssignmentCreate
 from app.services.assignments import create_assignment, get_assignment, list_assignments
 
