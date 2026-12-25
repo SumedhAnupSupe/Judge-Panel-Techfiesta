@@ -55,7 +55,7 @@ environment.
 | Judges | 4 |
 | Problem statements | 4 |
 | Teams | 6 |
-| Rubrics | 2 (online and offline) |
+| Rubrics | 2 (online and finale) |
 | Criteria | 9 |
 | Assignments | 8 |
 | Evaluations | 5 |
