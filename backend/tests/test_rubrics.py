@@ -143,7 +143,7 @@ def test_applicable_rubric_returns_the_selected_frozen_version() -> None:
             assert "ORDER BY rubrics.version DESC" in sql
             return expected
 
-    assert get_applicable_frozen_rubric(Session(), EvaluationRound.OFFLINE) is expected
+    assert get_applicable_frozen_rubric(Session(), EvaluationRound.FINALE) is expected
 
 
 def test_criterion_requires_positive_max_marks() -> None:
