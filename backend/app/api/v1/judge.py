@@ -59,6 +59,7 @@ def list_judge_assignments(
 @router.get("/assignments/{assignment_id}", response_model=JudgeAssignmentResponse)
 def get_judge_assignment(
     assignment: Assignment = Depends(get_authorized_assignment),
+    principal: Principal = Depends(require_judge),
     db: Session = Depends(get_db),
 ):
     assignment = load_assignment(db, assignment.id)
