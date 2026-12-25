@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -23,6 +24,21 @@ CSV_FIELDS = [
 ]
 
 
+def _json_compatible(value: Any) -> Any:
+    """Convert Decimal values to JSON numbers while preserving nested structures."""
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {key: _json_compatible(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_compatible(item) for item in value]
+    return value
+
+
+def _decimal_text(value: Decimal | int | float | str) -> str:
+    return f"{Decimal(str(value)):.2f}"
+
+
 def _export_data(db: Session, round: EvaluationRound | None) -> dict[str, Any]:
     statement = select(Assignment).options(
         joinedload(Assignment.judge),
@@ -31,7 +47,7 @@ def _export_data(db: Session, round: EvaluationRound | None) -> dict[str, Any]:
         .joinedload(Evaluation.rubric)
         .selectinload(Rubric.criteria),
         joinedload(Assignment.evaluation).selectinload(Evaluation.marks).joinedload(EvaluationMark.criterion),
-    ).order_by(Assignment.created_at, Assignment.id)
+    ).order_by(Assignment.team_id, Assignment.judge_id, Assignment.id)
     if round is not None:
         statement = statement.where(Assignment.round == round)
     assignments = db.scalars(statement).unique().all()
@@ -40,7 +56,7 @@ def _export_data(db: Session, round: EvaluationRound | None) -> dict[str, Any]:
     for assignment in assignments:
         evaluation = assignment.evaluation
         state = evaluation.status.value if evaluation else "not_evaluated"
-        assignment_rows.append({
+        assignment_row = {
             "assignment_id": str(assignment.id),
             "assignment_external_id": assignment.external_id,
             "round": assignment.round.value,
@@ -49,27 +65,28 @@ def _export_data(db: Session, round: EvaluationRound | None) -> dict[str, Any]:
             "judge_id": str(assignment.judge_id),
             "judge_external_id": assignment.judge.external_id,
             "assignment_status": state,
-        })
+        }
+        assignment_rows.append(assignment_row)
         if evaluation is None or evaluation.status != EvaluationStatus.SUBMITTED:
             continue
         marks = [
             {
                 "criterion_id": str(mark.criterion_id),
-                "marks": str(mark.marks),
-                "max_marks": str(mark.criterion.max_marks),
+                "marks": mark.marks,
+                "max_marks": mark.criterion.max_marks,
             }
             for mark in sorted(evaluation.marks, key=lambda item: item.criterion.order_index)
         ]
         submitted_rows.append({
-            **assignment_rows[-1],
+            **assignment_row,
             "evaluation_id": str(evaluation.id),
             "submitted_at": (
                 evaluation.submitted_at.isoformat() if evaluation.submitted_at else None
             ),
             "rubric_id": str(evaluation.rubric_id),
             "rubric_version": evaluation.rubric.version,
-            "evaluation_total_score": str(evaluation.total_score),
-            "evaluation_max_total": str(evaluation.max_total),
+            "evaluation_total_score": evaluation.total_score,
+            "evaluation_max_total": evaluation.max_total,
             "criterion_marks": marks,
         })
     return {
@@ -89,19 +106,17 @@ def export_evaluations(
 ):
     data = _export_data(db, round)
     if format == "json":
-        return JSONResponse(content=EvaluationExport.model_validate(data).model_dump(mode="json"))
+        validated = EvaluationExport.model_validate(data).model_dump()
+        return JSONResponse(content=_json_compatible(validated))
+
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=CSV_FIELDS, extrasaction="ignore")
     writer.writeheader()
+    submitted_by_assignment = {
+        item["assignment_id"]: item for item in data["submitted_evaluations"]
+    }
     for assignment in data["assignments"]:
-        submitted = next(
-            (
-                item
-                for item in data["submitted_evaluations"]
-                if item["assignment_id"] == assignment["assignment_id"]
-            ),
-            None,
-        )
+        submitted = submitted_by_assignment.get(assignment["assignment_id"])
         row = {**assignment}
         if submitted:
             row.update({
@@ -109,10 +124,18 @@ def export_evaluations(
                 "submitted_at": submitted["submitted_at"],
                 "rubric_id": submitted["rubric_id"],
                 "rubric_version": submitted["rubric_version"],
-                "evaluation_total_score": submitted["evaluation_total_score"],
-                "evaluation_max_total": submitted["evaluation_max_total"],
+                "evaluation_total_score": _decimal_text(submitted["evaluation_total_score"]),
+                "evaluation_max_total": _decimal_text(submitted["evaluation_max_total"]),
                 "criterion_marks_json": json.dumps(
-                    submitted["criterion_marks"], separators=(",", ":")
+                    [
+                        {
+                            "criterion_id": mark["criterion_id"],
+                            "marks": float(mark["marks"]),
+                            "max_marks": float(mark["max_marks"]),
+                        }
+                        for mark in submitted["criterion_marks"]
+                    ],
+                    separators=(",", ":"),
                 ),
             })
         else:
