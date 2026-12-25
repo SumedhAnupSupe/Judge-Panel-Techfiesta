@@ -2,7 +2,7 @@
 
 A standalone judge scoring and evaluation portal for TechFiesta 27 (PS03).
 
-> **Current stage:** repository and development foundation. Business features are intentionally not implemented yet.
+> **Current stage:** backend foundation and PS03 judge evaluation workflow are implemented; the frontend remains a lightweight scaffold.
 
 ## Stack
 - Backend: Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic
