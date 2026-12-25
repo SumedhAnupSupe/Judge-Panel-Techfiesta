@@ -29,7 +29,7 @@ The assignment state is derived as follows:
 | `submitted` | `Evaluation.status = submitted` | The current evaluation is submitted and eligible for score export. |
 | `reopened` | `Evaluation.status = reopened` | A previously submitted evaluation was reopened; the latest evaluation is not currently eligible for score export. |
 
-These are export state values; `not_evaluated` is not a database enum. The database round values are `online` and `offline`.
+These are export state values; `not_evaluated` is not a database enum. The database round values are `online` and `finale`.
 
 **Score eligibility rule:** Evaluation identifiers, rubric details, criterion marks, individual total, maximum total, and submitted timestamp are included as score data only when the current evaluation state is `submitted`. For `not_evaluated`, `draft`, and `reopened`, those evaluation-detail fields are null/empty. In particular, do not export partially entered draft marks or marks from a reopened evaluation. Assignment identity and assignment state remain available to communicate expected-judge completeness.
 
@@ -43,7 +43,7 @@ All UUIDs are serialized as canonical UUID strings. JSON represents decimal scor
 |---|---|---:|---|
 | `assignment_id` | UUID string | No | Internal `Assignment.id`. |
 | `assignment_external_id` | string | Yes | Stable `Assignment.external_id`; the model permits it to be absent. |
-| `round` | string enum | No | `online` or `offline`. |
+| `round` | string enum | No | `online` or `finale`. |
 | `team_id` | UUID string | No | Internal `Team.id`. |
 | `team_external_id` | string | No | Stable `Team.external_id`. |
 | `judge_id` | UUID string | No | Internal `Judge.id`. |
