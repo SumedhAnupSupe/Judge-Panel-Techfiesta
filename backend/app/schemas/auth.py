@@ -1,10 +1,18 @@
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, StringConstraints
+
+EmailAddress = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=3, max_length=254),
+]
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # Development fixtures intentionally use the reserved .test TLD. Keep
+    # syntactic validation here while allowing those documented local accounts.
+    email: EmailAddress
     password: str
 
 

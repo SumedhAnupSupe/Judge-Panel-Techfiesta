@@ -82,7 +82,7 @@ TEAMS = [
 
 RUBRICS = [
     ("rubric-online-v1", EvaluationRound.ONLINE, 1),
-    ("rubric-offline-v1", EvaluationRound.OFFLINE, 1),
+    ("rubric-offline-v1", EvaluationRound.FINALE, 1),
 ]
 
 CRITERIA = [
@@ -167,10 +167,10 @@ ASSIGNMENTS = [
     ("assignment-002", "team-002", "judge-001", EvaluationRound.ONLINE),
     ("assignment-003", "team-003", "judge-002", EvaluationRound.ONLINE),
     ("assignment-004", "team-004", "judge-002", EvaluationRound.ONLINE),
-    ("assignment-005", "team-001", "judge-003", EvaluationRound.OFFLINE),
-    ("assignment-006", "team-002", "judge-004", EvaluationRound.OFFLINE),
-    ("assignment-007", "team-003", "judge-003", EvaluationRound.OFFLINE),
-    ("assignment-008", "team-004", "judge-004", EvaluationRound.OFFLINE),
+    ("assignment-005", "team-001", "judge-003", EvaluationRound.FINALE),
+    ("assignment-006", "team-002", "judge-004", EvaluationRound.FINALE),
+    ("assignment-007", "team-003", "judge-003", EvaluationRound.FINALE),
+    ("assignment-008", "team-004", "judge-004", EvaluationRound.FINALE),
 ]
 
 # A missing evaluation intentionally represents an assignment not yet started.
@@ -214,13 +214,13 @@ EVALUATIONS = [
             "offline-scalability": 12,
             "offline-presentation": 18,
         },
-        "Well-executed offline demonstration.",
+        "Well-executed finale demonstration.",
     ),
     (
         "assignment-006",
         EvaluationStatus.DRAFT,
         {"offline-innovation": 16, "offline-implementation": 20, "offline-impact": 15},
-        "Offline review is in progress.",
+        "Finale review is in progress.",
     ),
 ]
 
@@ -230,7 +230,12 @@ def _merge(session: Session, model, **values) -> None:
 
 
 def seed_database(
-    session: Session, *, admin_name: str, admin_email: str, admin_password: str
+    session: Session,
+    *,
+    admin_name: str,
+    admin_email: str,
+    admin_password: str,
+    judge_password: str | None = None,
 ) -> dict[str, int]:
     """Insert or update deterministic domain fixtures and one development admin."""
     normalized_email = admin_email.strip().lower()
@@ -264,13 +269,26 @@ def seed_database(
     assignment_ids = {key: seed_id(key) for key, *_ in ASSIGNMENTS}
 
     for external_id, name, email in JUDGES:
+        judge_values = {
+            "id": judge_ids[external_id],
+            "external_id": external_id,
+            "name": name,
+            "email": email,
+        }
+        if judge_password:
+            existing_judge = session.get(Judge, judge_ids[external_id])
+            if existing_judge is not None and existing_judge.password_hash:
+                try:
+                    password_hasher.verify(existing_judge.password_hash, judge_password)
+                    judge_values["password_hash"] = existing_judge.password_hash
+                except VerifyMismatchError:
+                    judge_values["password_hash"] = password_hasher.hash(judge_password)
+            else:
+                judge_values["password_hash"] = password_hasher.hash(judge_password)
         _merge(
             session,
             Judge,
-            id=judge_ids[external_id],
-            external_id=external_id,
-            name=name,
-            email=email,
+            **judge_values,
         )
 
     for external_id, title, description in PROBLEM_STATEMENTS:
@@ -337,7 +355,7 @@ def seed_database(
 
     rubric_for_round = {
         EvaluationRound.ONLINE: "rubric-online-v1",
-        EvaluationRound.OFFLINE: "rubric-offline-v1",
+        EvaluationRound.FINALE: "rubric-offline-v1",
     }
     criterion_maxima = {key: Decimal(str(maximum)) for key, _, _, _, maximum, _ in CRITERIA}
     evaluation_count = 0

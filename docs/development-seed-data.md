@@ -13,6 +13,7 @@ APP_ENV=development
 SEED_ADMIN_NAME=TechFiesta Admin
 SEED_ADMIN_EMAIL=admin@example.test
 SEED_ADMIN_PASSWORD=replace-with-a-local-development-password
+SEED_JUDGE_PASSWORD=replace-with-a-local-judge-password
 ```
 
 The application defaults to `APP_ENV=production` when the environment is not
@@ -54,7 +55,7 @@ environment.
 | Judges | 4 |
 | Problem statements | 4 |
 | Teams | 6 |
-| Rubrics | 2 (online and offline) |
+| Rubrics | 2 (online and finale) |
 | Criteria | 9 |
 | Assignments | 8 |
 | Evaluations | 5 |
@@ -75,6 +76,8 @@ inside one database transaction; a failure rolls back the complete run.
 ## Development-only accounts
 
 The `admins` table stores the development administrator's name, unique email,
-and Argon2 password hash. The `judges` table remains a separate domain entity;
-these synthetic judge records are not login accounts. The admin table is intended
-to be used by BE-04 authentication.
+and Argon2 password hash. The four seeded judges use
+`aarav.mehta@example.test`, `diya.nair@example.test`,
+`kabir.shah@example.test`, and `ananya.iyer@example.test`; they all use the
+`SEED_JUDGE_PASSWORD` value. The default `judge-password` is for local demos
+only and must not be used outside development.
