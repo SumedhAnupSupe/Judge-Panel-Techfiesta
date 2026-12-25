@@ -150,7 +150,7 @@ def test_list_assignments_applies_filters_and_stable_ordering():
         captured["params"] = statement.compile().params
         return ScalarResult()
 
-    round_value = EvaluationRound.OFFLINE
+    round_value = EvaluationRound.FINALE
     judge_id = uuid4()
     team_id = uuid4()
     db = SimpleNamespace(scalars=scalars)
