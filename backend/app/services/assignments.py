@@ -48,7 +48,7 @@ def create_assignment(db: Session, data: AssignmentCreate) -> Assignment:
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="An assignment already exists for this judge, team, and round",
+            detail="An assignment with this judge/team/round or external ID already exists",
         ) from None
 
     return get_assignment(db, assignment.id)
