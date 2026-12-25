@@ -230,7 +230,12 @@ def _merge(session: Session, model, **values) -> None:
 
 
 def seed_database(
-    session: Session, *, admin_name: str, admin_email: str, admin_password: str
+    session: Session,
+    *,
+    admin_name: str,
+    admin_email: str,
+    admin_password: str,
+    judge_password: str | None = None,
 ) -> dict[str, int]:
     """Insert or update deterministic domain fixtures and one development admin."""
     normalized_email = admin_email.strip().lower()
@@ -264,13 +269,26 @@ def seed_database(
     assignment_ids = {key: seed_id(key) for key, *_ in ASSIGNMENTS}
 
     for external_id, name, email in JUDGES:
+        judge_values = {
+            "id": judge_ids[external_id],
+            "external_id": external_id,
+            "name": name,
+            "email": email,
+        }
+        if judge_password:
+            existing_judge = session.get(Judge, judge_ids[external_id])
+            if existing_judge is not None and existing_judge.password_hash:
+                try:
+                    password_hasher.verify(existing_judge.password_hash, judge_password)
+                    judge_values["password_hash"] = existing_judge.password_hash
+                except VerifyMismatchError:
+                    judge_values["password_hash"] = password_hasher.hash(judge_password)
+            else:
+                judge_values["password_hash"] = password_hasher.hash(judge_password)
         _merge(
             session,
             Judge,
-            id=judge_ids[external_id],
-            external_id=external_id,
-            name=name,
-            email=email,
+            **judge_values,
         )
 
     for external_id, title, description in PROBLEM_STATEMENTS:
