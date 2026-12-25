@@ -10,21 +10,33 @@ Application endpoints are versioned under `/api/v1`. JSON is the default request
 | GET | `/api/v1/health/live` | Process liveness |
 | GET | `/api/v1/health/ready` | Database connectivity/readiness |
 
-## Planned endpoint groups
+## Implemented endpoint groups
 
 | Group | Example path | Responsibility |
 |---|---|---|
 | Auth | `/api/v1/auth/login` | Login, logout, current user |
-| Judge | `/api/v1/judge/assignments` | Judge's assigned teams |
-| Rubrics | `/api/v1/rubrics/{round}` | Active rubric retrieval |
-| Admin rubrics | `/api/v1/admin/rubrics` | Create, edit, version, freeze |
-| Evaluations | `/api/v1/evaluations/{id}/draft` | Save/resume draft |
-| Submission | `/api/v1/evaluations/{id}/submit` | Validate, calculate, lock |
-| Admin evaluations | `/api/v1/admin/evaluations` | Monitor progress |
-| Reopening | `/api/v1/admin/evaluations/{id}/reopen` | Reopen with reason |
-| Export | `/api/v1/admin/exports/evaluations` | PS04 data export |
+| Judge | `/api/v1/judge/assignments` | Judge-scoped assignments and scoring context |
+| Admin assignments | `/api/v1/admin/assignments` | Create, list, and inspect expected assignments |
+| Rubrics | `/api/v1/rubrics` | Admin rubric lifecycle and criterion management |
+| Drafts | `/api/v1/judge/assignments/{id}/draft`, `/api/v1/evaluations/{id}/draft` | Create, save, and resume drafts |
+| Submission | `/api/v1/evaluations/{id}/submit` | Validate, calculate, and lock |
+| Admin evaluations | `/api/v1/admin/evaluations` | Filtered monitoring and summary counts |
+| Detail/history | `/api/v1/admin/evaluations/{id}` | Score record and audit history |
+| Reopening | `/api/v1/admin/evaluations/{id}/reopen` | Reopen with a mandatory reason |
+| Export | `/api/v1/admin/exports/evaluations?format=json|csv` | PS04 data export |
 
-These are proposed contracts. Agree on request/response schemas before frontend and backend implementation proceeds in parallel.
+All protected routes use the HTTP-only session cookie from `/auth/login`.
+Judge routes are scoped to the authenticated judge's assignments. Admin routes
+require the admin role. A missing evaluation row is represented as
+`not_started`; persisted states are `draft`, `submitted`, and `reopened`.
+
+Draft marks are submitted as `{ "marks": [{ "criterion_id": "...", "marks": 18.00 }], "comments": "optional" }`.
+`null` marks remove an existing draft mark. Submit requires `{ "confirm": true }`;
+the server recalculates `total_score` and `max_total` and ignores client totals.
+
+Errors retain FastAPI's `detail` field for compatibility and add a stable
+`error` object with `code` and `message`. Validation errors use code
+`validation_error`; business and authorization errors use `http_<status>`.
 
 ## Contract rules
 - Use stable resource IDs, not display names, for relationships.
