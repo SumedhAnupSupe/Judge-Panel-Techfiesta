@@ -2,7 +2,7 @@
 
 A standalone judge scoring and evaluation portal for TechFiesta 27 (PS03).
 
-> **Current stage:** backend foundation and PS03 judge evaluation workflow are implemented; the frontend remains a lightweight scaffold.
+**Current stage:** backend foundation and PS03 judge evaluation workflows are implemented; the frontend remains a lightweight scaffold.
 
 ## Stack
 - Backend: Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic
@@ -23,7 +23,7 @@ docker compose up --build
 
 Open frontend http://localhost:5173, API http://localhost:8000, Swagger http://localhost:8000/docs.
 
-The backend includes basic demo authentication for existing admin and judge records. See [backend authentication setup](docs/authentication.md). Judging workflows are still under development.
+The backend includes basic demo authentication for existing admin and judge records. See [backend authentication setup](docs/authentication.md). The backend includes rubric management, judge scoring, evaluation monitoring, and PS04 exports. See [the evaluation workflow guide](docs/evaluation-workflows.md).
 
 ## Common commands
 ```bash
