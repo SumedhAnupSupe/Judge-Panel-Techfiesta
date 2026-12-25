@@ -18,6 +18,7 @@ def main() -> None:
     admin_email = os.getenv("SEED_ADMIN_EMAIL", "").strip()
     admin_name = os.getenv("SEED_ADMIN_NAME", "TechFiesta Admin").strip()
     admin_password = os.getenv("SEED_ADMIN_PASSWORD", "")
+    judge_password = os.getenv("SEED_JUDGE_PASSWORD", "judge-password")
     if not admin_email or not admin_password:
         raise SystemExit(
             "SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be set before seeding."
@@ -29,6 +30,7 @@ def main() -> None:
             admin_name=admin_name,
             admin_email=admin_email,
             admin_password=admin_password,
+            judge_password=judge_password,
         )
 
     print("Development seed completed:")
