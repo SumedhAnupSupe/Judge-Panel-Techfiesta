@@ -27,8 +27,9 @@ Application endpoints are versioned under `/api/v1`. JSON is the default request
 
 All protected routes use the HTTP-only session cookie from `/auth/login`.
 Judge routes are scoped to the authenticated judge's assignments. Admin routes
-require the admin role. A missing evaluation row is represented as
-`not_started`; persisted states are `draft`, `submitted`, and `reopened`.
+require the admin role. Evaluation round values are `online` and `finale`. A
+missing evaluation row is represented as `not_started`; persisted states are
+`draft`, `submitted`, and `reopened`.
 
 Draft marks are submitted as `{ "marks": [{ "criterion_id": "...", "marks": 18.00 }], "comments": "optional" }`.
 `null` marks remove an existing draft mark. Submit requires `{ "confirm": true }`;
