@@ -47,5 +47,11 @@ jobs:
         run: ruff check .
       - name: Python syntax check
         run: python -m compileall -q app tests migrations
+      - name: Verify fresh database migration
+        run: alembic upgrade head
+      - name: Verify downgrade and re-upgrade
+        run: |
+          alembic downgrade base
+          alembic upgrade head
       - name: Tests
         run: pytest -v
